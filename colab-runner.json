@@ -1,0 +1,7 @@
+{
+  "accelerator": "T4",
+  "entrypoint": "train.py",
+  "arguments": ["--steps", "40", "--seed", "42"],
+  "requirements": null,
+  "timeout_minutes": 30
+}

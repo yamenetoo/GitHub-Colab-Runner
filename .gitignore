@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+artifacts/
+results/
+*.zip
+.env
+*credentials*.json
+application_default_credentials.json
