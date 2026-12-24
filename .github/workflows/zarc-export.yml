@@ -1,0 +1,51 @@
+name: ZARC export and tests
+on:
+  push:
+    branches: ['research/zarc-0.1.0']
+    paths: ['ZARC/**', '.github/workflows/zarc-export.yml']
+  workflow_dispatch:
+    inputs:
+      partitions:
+        description: 'Number of example task capsules (1–30)'
+        required: true
+        default: '3'
+        type: string
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: ZARC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -v
+  export:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Create example capsules
+        working-directory: ZARC
+        env:
+          PARTITIONS: ${{ inputs.partitions || '3' }}
+        run: python zarc.py prepare examples/config.json examples/experiment.py export --partitions "$PARTITIONS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zarc-capsules
+          path: ZARC/export/
+          retention-days: 7
+          if-no-files-found: error
