@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "colabconnectai-zarc"
+version = "0.1.0"
+description = "Portable zero-fee scientific experiment capsules"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+zarc = "zarc:main"
+
+[tool.setuptools]
+py-modules = ["zarc"]
