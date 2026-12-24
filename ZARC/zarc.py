@@ -219,6 +219,57 @@ def audit_estimate(manifest, archives, plan):
     variance = 0.0 if n==M else ((M/N)**2*(1-n/M)*statistics.variance(y)/n if n>1 else None)
     return {"estimate":mean,"design_variance":variance,"audit_size":n,"initial_missing":M}
 
+def plan_tasks(manifest, archives, resources_path, lam=1):
+    m,tasks,rows = collect(manifest,archives)
+    resources = read(resources_path)
+    eligible = {}
+    for r in resources:
+        if r.get("authorized") is not True or r.get("fee") != 0:
+            continue
+        name, capacity = r["name"], r["capacity"]
+        if name in eligible or type(capacity) is not int or capacity<0:
+            raise ValueError("invalid resource name or capacity")
+        priority(1,0,r["probability"],r["duration"],r.get("recovery",0),r.get("transfer",0),lam)
+        eligible[name] = dict(r, remaining=capacity)
+    planned, covered = {}, {}
+    for i,t in tasks.items():
+        g=t["group"]; planned[g]=planned.get(g,0)+1; covered[g]=covered.get(g,0)+int(i in rows)
+    # This greedy advisory plan updates projected coverage, not observed coverage.
+    remaining = set(tasks)-set(rows); assignments={name:[] for name in eligible}
+    while remaining and any(r["remaining"] and r["probability"]>0 for r in eligible.values()):
+        best = None
+        for i in sorted(remaining):
+            t=tasks[i]; g=t["group"]
+            for name,r in sorted(eligible.items()):
+                if not r["remaining"] or r["probability"]<=0:
+                    continue
+                q=priority(t["weight"],covered[g]/planned[g],r["probability"],r["duration"],r.get("recovery",0),r.get("transfer",0),lam)
+                if best is None or q>best[0]:
+                    best=(q,i,name)
+        if best is None:
+            break
+        _,i,name=best
+        assignments[name].append(i); remaining.remove(i)
+        eligible[name]["remaining"]-=1; covered[tasks[i]["group"]]+=1
+    return {"run_id":m["run_id"],"assignments":assignments,"unassigned":sorted(remaining),
+            "projected_coverage":{g:covered[g]/n for g,n in planned.items()}}
+
+def reassign(capsule, selection, output, resource=None):
+    """Export a new trusted capsule from the frozen audit or advisory plan."""
+    plan=read(selection)
+    with zipfile.ZipFile(capsule) as z:
+        data={f:z.read(f) for f in ("manifest.json","experiment.py","zarc.py")}
+    m=json.loads(data["manifest.json"]); tasks=manifest_check(m)
+    if plan["run_id"]!=m["run_id"] or digest(data["experiment.py"])!=m["source_sha"] or digest(data["zarc.py"])!=m["worker_sha"]:
+        raise ValueError("capsule or plan mismatch")
+    ids=plan["sample"] if resource is None else plan["assignments"][resource]
+    if not ids or len(ids)!=len(set(ids)) or not set(ids)<=set(tasks):
+        raise ValueError("invalid reassignment")
+    data["assignment.json"]=canonical(ids)
+    with zipfile.ZipFile(output,"x",zipfile.ZIP_DEFLATED) as z:
+        for f,b in data.items(): z.writestr(f,b)
+    return {"assigned":len(ids),"run_id":m["run_id"]}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="cmd",required=True)
@@ -227,12 +278,16 @@ def main():
     p=sub.add_parser("collect"); p.add_argument("manifest"); p.add_argument("output"); p.add_argument("archives",nargs="+")
     p=sub.add_parser("audit-plan"); p.add_argument("manifest"); p.add_argument("output"); p.add_argument("archives",nargs="+"); p.add_argument("--size",type=int,required=True); p.add_argument("--seed",type=int,required=True)
     p=sub.add_parser("audit-estimate"); p.add_argument("manifest"); p.add_argument("plan"); p.add_argument("archives",nargs="+")
+    p=sub.add_parser("plan"); p.add_argument("manifest"); p.add_argument("resources"); p.add_argument("output"); p.add_argument("archives",nargs="*"); p.add_argument("--lam",type=float,default=1)
+    p=sub.add_parser("reassign"); p.add_argument("capsule"); p.add_argument("selection"); p.add_argument("output"); p.add_argument("--resource")
     a=parser.parse_args()
     if a.cmd=="prepare": result=compile_project(a.config,a.source,a.output,a.partitions); result={"run_id":result["run_id"],"tasks":len(result["tasks"])}
     elif a.cmd=="run": result=run_capsule(a.folder,a.workers,a.limit)
     elif a.cmd=="collect": result=report(a.manifest,a.archives,a.output)
     elif a.cmd=="audit-plan": result=audit_plan(a.manifest,a.archives,a.size,a.seed); write(a.output,result)
-    else: result=audit_estimate(a.manifest,a.archives,read(a.plan))
+    elif a.cmd=="audit-estimate": result=audit_estimate(a.manifest,a.archives,read(a.plan))
+    elif a.cmd=="plan": result=plan_tasks(a.manifest,a.archives,a.resources,a.lam); write(a.output,result)
+    else: result=reassign(a.capsule,a.selection,a.output,a.resource)
     print(json.dumps(result,ensure_ascii=False,indent=2))
 
 if __name__=="__main__":
