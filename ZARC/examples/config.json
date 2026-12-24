@@ -1,0 +1,27 @@
+{
+  "project": "Monte Carlo pi smoke test",
+  "seed": 2026,
+  "groups": [
+    {
+      "name": "small",
+      "repetitions": 10,
+      "params": {
+        "points": 10000
+      }
+    },
+    {
+      "name": "medium",
+      "repetitions": 10,
+      "params": {
+        "points": 20000
+      }
+    },
+    {
+      "name": "large",
+      "repetitions": 10,
+      "params": {
+        "points": 50000
+      }
+    }
+  ]
+}
