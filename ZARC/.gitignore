@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.venv/
+build/
+dist/
+demo/
+worker*/
+report/
+audit/
+*.zip
