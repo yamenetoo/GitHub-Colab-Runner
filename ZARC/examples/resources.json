@@ -1,0 +1,27 @@
+[
+  {
+    "name": "local",
+    "authorized": true,
+    "fee": 0,
+    "capacity": 10,
+    "probability": 0.99,
+    "duration": 1
+  },
+  {
+    "name": "manual-colab",
+    "authorized": false,
+    "fee": 0,
+    "capacity": 10,
+    "probability": 0.8,
+    "duration": 0.7,
+    "recovery": 0.2
+  },
+  {
+    "name": "paid",
+    "authorized": true,
+    "fee": 1,
+    "capacity": 30,
+    "probability": 1,
+    "duration": 0.1
+  }
+]
